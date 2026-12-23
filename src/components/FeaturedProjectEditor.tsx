@@ -1,49 +1,10 @@
 import { useState } from 'react'
 
-import { Reorder, useDragControls } from 'framer-motion'
-import { GripVertical } from 'lucide-react'
-
-interface Option {
-  _id: string
-  projectName: string
-  location: string
-}
-
-function FeaturedRow({ project, index, onMove, onRemove }: {
-  project: Option
-  index: number
-  onMove: (offset: number) => void
-  onRemove: () => void
-}) {
-  const controls = useDragControls()
-  return (
-    <Reorder.Item value={project._id} dragListener={false} dragControls={controls}
-      whileDrag={{ boxShadow: '0 4px 16px rgba(0,0,0,0.15)' }}
-      className="relative flex items-center gap-3 bg-white px-3 py-3">
-      <button type="button" aria-label={`Reorder ${project.projectName}, position ${index + 1}`}
-        aria-describedby="featured-order-help"
-        className="touch-none cursor-grab active:cursor-grabbing p-3 rounded hover:bg-gray-100 text-gray-600"
-        onPointerDown={event => { if (event.button === 0) controls.start(event) }}
-        onKeyDown={event => {
-          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-            event.preventDefault()
-            onMove(event.key === 'ArrowUp' ? -1 : 1)
-          }
-        }}>
-        <GripVertical size={20} aria-hidden="true" />
-      </button>
-      <div className="flex-1 min-w-0">
-        <p className="font-medium">{index + 1}. {project.projectName}</p>
-        <p className="text-sm text-gray-600">{project.location}</p>
-      </div>
-      <button type="button" onClick={onRemove} aria-label={`Remove ${project.projectName} from featured`}
-        className="text-sm text-gray-700 underline">Remove from featured</button>
-    </Reorder.Item>
-  )
-}
+import { Reorder } from 'framer-motion'
+import ProjectOrderRow, { type OrderProject } from './ProjectOrderRow'
 
 export default function FeaturedProjectEditor({ apiBase, token }: { apiBase: string; token: string }) {
-  const [options, setOptions] = useState<Option[]>([])
+  const [options, setOptions] = useState<OrderProject[]>([])
   const [selected, setSelected] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -109,7 +70,7 @@ export default function FeaturedProjectEditor({ apiBase, token }: { apiBase: str
           </p>}
           <Reorder.Group as="ol" axis="y" values={selected} onReorder={setSelected} className="divide-y rounded-md border">
             {selected.map((id, index) => (
-              <FeaturedRow key={id} project={byId.get(id)} index={index}
+              <ProjectOrderRow helpId="featured-order-help" key={id} project={byId.get(id)} index={index}
                 onMove={offset => move(index, offset)}
                 onRemove={() => setSelected(selected.filter(item => item !== id))} />
             ))}

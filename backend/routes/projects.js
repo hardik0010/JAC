@@ -79,6 +79,50 @@ const uploadProjectImages = multer({
   { name: 'images', maxCount: 10 }
 ]);
 
+const portfolioOrderKey = 'portfolio-order';
+
+async function orderedProjectPipeline(filter) {
+  const order = await HomepageSelection.findById(portfolioOrderKey).lean();
+  const pipeline = [{ $match: filter }];
+  const sort = { isPinned: -1 };
+  if (order?.projects.length) {
+    // New projects have position -1 and appear first within their pin group.
+    pipeline.push({ $addFields: { position: { $indexOfArray: [order.projects, '$_id'] } } });
+    sort.position = 1;
+  }
+  pipeline.push({ $sort: { ...sort, createdAt: -1, _id: -1 } });
+  return pipeline;
+}
+
+router.get('/order', auth, async (req, res, next) => {
+  try {
+    const pipeline = await orderedProjectPipeline({ isActive: true });
+    const projects = await Project.aggregate([...pipeline, { $project: { projectName: 1, location: 1, isPinned: 1 } }]);
+    res.json({ projects });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/order', auth, async (req, res, next) => {
+  try {
+    const ids = req.body?.projects;
+    if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string' && /^[a-f0-9]{24}$/.test(id)) ||
+        new Set(ids).size !== ids.length) {
+      return res.status(400).json({ message: 'Invalid project list.' });
+    }
+    const active = await Project.find({ isActive: true }).select('_id').lean();
+    const submitted = new Set(ids);
+    if (active.length !== ids.length || active.some(project => !submitted.has(String(project._id)))) {
+      return res.status(409).json({ message: 'The project list changed. Cancel and reopen the order editor.' });
+    }
+    await HomepageSelection.updateOne({ _id: portfolioOrderKey }, { $set: { projects: ids } }, { upsert: true });
+    res.json({ saved: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Get all projects with pagination
 const listProjects = (includePinState) => async (req, res) => {
   try {
@@ -103,12 +147,9 @@ const listProjects = (includePinState) => async (req, res) => {
       ];
     }
 
-    const query = Project.find(filter);
-    if (includePinState) query.select('+isPinned');
-    const projects = await query
-      .sort({ isPinned: -1, createdAt: -1, _id: -1 })
-      .skip(skip)
-      .limit(limit);
+    const pipeline = await orderedProjectPipeline(filter);
+    const projection = includePinState ? { position: 0 } : { position: 0, isPinned: 0 };
+    const projects = await Project.aggregate([...pipeline, { $skip: skip }, { $limit: limit }, { $project: projection }]);
 
     const total = await Project.countDocuments(filter);
     const totalPages = Math.ceil(total / limit);

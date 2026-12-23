@@ -1,3 +1,4 @@
+import PortfolioOrderEditor from '../components/PortfolioOrderEditor';
 import FeaturedProjectEditor from '../components/FeaturedProjectEditor';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -1540,6 +1541,7 @@ const Admin = () => {
             </div>
 
             <FeaturedProjectEditor apiBase={API_BASE} token={token} />
+            <PortfolioOrderEditor apiBase={API_BASE} token={token} onSaved={fetchDashboardData} />
 
             <p role="status" className="empty:hidden text-sm text-gray-700">{pinMessage}</p>
             {/* Projects Table */}
@@ -1561,31 +1563,33 @@ const Admin = () => {
                 <tbody className="bg-white divide-y divide-gray-200">
                   {projects.length > 0 ? (
                     projects.map((project) => (
-                      <tr key={project._id}>
+                      <tr key={project._id} className="group">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
-                            <div className="flex-shrink-0 h-10 w-10">
+                            <button type="button" disabled={pinBusy} onClick={() => changePin(project)}
+                              aria-label={`${project.isPinned ? 'Unpin' : 'Pin'} ${project.projectName}`}
+                              title={project.isPinned ? 'Unpin project' : 'Pin project to top'}
+                              className="relative shrink-0 h-11 w-11 rounded-full focus-visible:ring-2 focus-visible:ring-blue-600">
                               {project.images && project.images.length > 0 ? (
                                 <img 
-                                  className="h-10 w-10 rounded-full object-cover" 
+                                  className="h-11 w-11 rounded-full object-cover"
                                   src={project.images[0]?.url || '/placeholder.jpg'} 
                                   alt={project.projectName} 
                                 />
                               ) : (
-                                <div className="h-10 w-10 rounded-full bg-gray-300 flex items-center justify-center">
+                                <div className="h-11 w-11 rounded-full bg-gray-300 flex items-center justify-center">
                                   <Building2 className="h-5 w-5 text-gray-600" />
                                 </div>
                               )}
-                            </div>
+                              {project.isPinned && <Pin aria-hidden="true" size={16} className="absolute -right-1 -top-1 bg-blue-600 text-white p-0.5 rounded-full" />}
+                              <span className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-gray-900/85 text-white text-[10px] leading-tight opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                                <Pin size={14} aria-hidden="true" />{project.isPinned ? 'Unpin' : 'Pin'}
+                              </span>
+                            </button>
                             <div className="ml-4">
                               <div className="text-sm font-medium text-gray-900">{project.projectName}</div>
                               <div className="text-sm text-gray-500">{project.area}</div>
-                              <button type="button" disabled={pinBusy} onClick={() => changePin(project)}
-                                aria-label={`${project.isPinned ? 'Unpin' : 'Pin'} ${project.projectName}`}
-                                className="inline-flex items-center gap-1 py-1 text-sm text-blue-700 hover:underline disabled:opacity-50">
-                                <Pin size={14} aria-hidden="true" />
-                                {project.isPinned ? 'Unpin' : 'Pin to top'}
-                              </button>
+
                             </div>
                           </div>
                         </td>
