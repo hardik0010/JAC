@@ -14,7 +14,6 @@ const Footer = () => {
     company: [
       { name: 'About Us', path: '/about' },
       { name: 'Our Projects', path: '/projects' },
-      { name: 'Gallery', path: '/gallery' },
       { name: 'Contact', path: '/contact' },
     ]
   }
