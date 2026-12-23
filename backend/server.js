@@ -60,21 +60,14 @@ const adminRoutes = require('./routes/admin');
 
 const app = express();
 
+// Render forwards public traffic through its reverse proxy.
+if (process.env.RENDER === 'true') app.set('trust proxy', 1);
+
 // Connect to MongoDB
 connectDB();
 
 // Security middleware
 app.use(helmet());
-
-// Rate limiting - more lenient for development
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: process.env.NODE_ENV === 'production' ? 100 : 10000,
-  message: 'Too many requests from this IP, please try again later.',
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-app.use(limiter);
 
 // Enable compression
 app.use(compression());
@@ -95,8 +88,15 @@ app.use(cors({
   optionsSuccessStatus: 200
 }));
 
-// Handle preflight requests
-app.options('*', cors());
+// Rate limiting - more lenient for development
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: process.env.NODE_ENV === 'production' ? 100 : 10000,
+  message: 'Too many requests from this IP, please try again later.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use(limiter);
 
 // Body parser
 app.use(express.json({ limit: '10mb' }));
