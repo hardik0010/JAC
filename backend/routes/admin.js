@@ -37,7 +37,7 @@ router.post('/login', loginLimiter, async (req, res) => {
   try {
     const { username, password } = req.body;
 
-    if (!username || !password) {
+    if (typeof username !== 'string' || !username.trim() || typeof password !== 'string' || !password) {
       return res.status(400).json({ message: 'Username and password are required' });
     }
 
@@ -118,6 +118,10 @@ router.post('/create', auth, async (req, res) => {
 
     if (!username || !email || !password) {
       return res.status(400).json({ message: 'Username, email, and password are required' });
+    }
+
+    if (typeof password !== 'string' || !validatePasswordStrength(password).isValid) {
+      return res.status(400).json({ message: 'A stronger password is required.' });
     }
 
     // Check if admin already exists

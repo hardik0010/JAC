@@ -53,15 +53,6 @@ else
     exit 1
 fi
 
-# 3. Create admin user
-echo "👤 Creating admin user..."
-npm run create-admin
-if [ $? -eq 0 ]; then
-    print_status "Admin user created"
-else
-    print_warning "Admin user creation failed or user already exists"
-fi
-
 # 4. Build frontend
 echo "🏗️  Building frontend for production..."
 cd ..
@@ -93,17 +84,14 @@ cd ..
 
 # 6. Create deployment package
 echo "📦 Creating deployment package..."
-mkdir -p deployment
-cp -r dist deployment/frontend
-cp -r backend deployment/api
-cp package.json deployment/
-cp README.md deployment/
-cp DEPLOYMENT_GUIDE.md deployment/
-
-# Remove unnecessary files from deployment
-rm -rf deployment/api/node_modules
-rm -rf deployment/api/.env
-rm -rf deployment/api/logs
+if [ -e deployment ]; then
+    print_error "Move the previous deployment directory before creating a fresh package."
+    exit 1
+fi
+mkdir -p deployment/api || exit 1
+cp -r dist deployment/frontend || exit 1
+cp -r backend/{config,middleware,models,routes,scripts} backend/{server.js,package.json,package-lock.json} deployment/api/ || exit 1
+cp package.json README.md DEPLOYMENT_GUIDE.md deployment/ || exit 1
 
 print_status "Deployment package created in ./deployment/"
 
@@ -115,7 +103,6 @@ required_files=(
     "deployment/frontend/index.html"
     "deployment/api/server.js"
     "deployment/api/package.json"
-    "deployment/api/.env.production"
 )
 
 for file in "${required_files[@]}"; do
@@ -158,13 +145,7 @@ cat > deployment/DEPLOYMENT_SUMMARY.md << EOF
 - ✅ Password change functionality
 - ✅ Rate limiting protection
 
-## 🔐 Admin Credentials:
-- Username: admin
-- Password: Admin123!@#
-- Email: admin@jayambeconstruction.com
-- Role: super-admin
-
-⚠️ **IMPORTANT**: Change the admin password after first login!
+Configure server secrets in the hosting dashboard. For a new installation, run the admin setup separately.
 
 ## 📁 Deployment Structure:
 \`\`\`
@@ -219,11 +200,6 @@ echo "🎉 DEPLOYMENT PREPARATION COMPLETE!"
 echo ""
 echo "📁 Deployment package ready in: ./deployment/"
 echo "📋 Summary available in: ./deployment/DEPLOYMENT_SUMMARY.md"
-echo ""
-echo "🔐 Admin Credentials:"
-echo "   Username: admin"
-echo "   Password: [CHANGE_AFTER_FIRST_LOGIN]"
-echo "   ⚠️  Change password after first login!"
 echo ""
 echo "🚀 Ready to deploy to production!"
 echo ""

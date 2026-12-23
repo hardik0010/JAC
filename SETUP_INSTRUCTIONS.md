@@ -18,7 +18,7 @@ This is a complete construction company website with admin panel for managing pr
 ```bash
 cd backend
 npm install
-npm run create-admin  # Creates admin user (username: admin, password: admin123)
+npm run create-admin  # First-time setup. Set MONGODB_URI and INITIAL_ADMIN_PASSWORD in the backend environment first.
 npm run seed          # Seeds sample projects
 npm run dev           # Starts backend server on port 5000
 ```
@@ -35,7 +35,7 @@ npm run dev           # Starts frontend on port 3000
 - **Admin Panel**: http://localhost:3000/admin
 - **Admin Login**: 
   - Username: `admin`
-  - Password: `admin123`
+  - Password: the private INITIAL_ADMIN_PASSWORD you supplied during setup
 
 ## Admin Panel Features
 

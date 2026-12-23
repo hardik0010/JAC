@@ -28,11 +28,6 @@ if (missingVars.length > 0) {
   process.exit(1);
 }
 
-console.log('Environment variables loaded. Current values:');
-console.log('MONGODB_URI:', process.env.MONGODB_URI ? 'Present (length: ' + process.env.MONGODB_URI.length + ')' : 'Not found');
-console.log('CLOUDINARY_CLOUD_NAME:', process.env.CLOUDINARY_CLOUD_NAME || 'Not found');
-console.log('JWT_SECRET:', process.env.JWT_SECRET ? 'Present' : 'Not found');
-
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -147,11 +142,8 @@ app.use((err, req, res, next) => {
   logger.error('Error:', {
     error: err.message,
     stack: err.stack,
-    url: req.url,
     method: req.method,
-    body: req.body,
-    params: req.params,
-    query: req.query
+    path: req.path
   });
 
   // Don't expose error details in production

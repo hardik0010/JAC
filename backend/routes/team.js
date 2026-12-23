@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const auth = require('../middleware/auth');
 const TeamMember = require('../models/TeamMember');
 const { body, validationResult } = require('express-validator');
 
@@ -27,7 +28,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST create new team member (admin only)
-router.post('/', [
+router.post('/', auth, [
   body('name').notEmpty().withMessage('Name is required'),
   body('position').notEmpty().withMessage('Position is required'),
   body('image').notEmpty().withMessage('Image URL is required'),
@@ -50,7 +51,7 @@ router.post('/', [
 });
 
 // PUT update team member (admin only)
-router.put('/:id', [
+router.put('/:id', auth, [
   body('name').notEmpty().withMessage('Name is required'),
   body('position').notEmpty().withMessage('Position is required'),
   body('image').notEmpty().withMessage('Image URL is required'),
@@ -81,7 +82,7 @@ router.put('/:id', [
 });
 
 // DELETE team member (admin only)
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', auth, async (req, res) => {
   try {
     const teamMember = await TeamMember.findByIdAndDelete(req.params.id);
     if (!teamMember) {
