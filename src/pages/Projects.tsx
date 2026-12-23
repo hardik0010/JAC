@@ -98,13 +98,6 @@ const Projects = () => {
 
   const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5002/api'
 
-  // Initial load effect - only runs once
-  useEffect(() => {
-    fetchProjects().catch(err => {
-      console.error('Error in initial load:', err);
-    });
-  }, []); // Empty dependency array for initial load only
-
   // Debounced search effect
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -117,11 +110,6 @@ const Projects = () => {
 
   // Fetch projects when search query, page, or filter changes
   useEffect(() => {
-    // Skip the initial empty state
-    if (searchQuery === '' && currentPage === 1 && activeFilter === 'all') {
-      return;
-    }
-
     const fetchData = async () => {
       try {
         await fetchProjects();

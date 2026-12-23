@@ -1,9 +1,10 @@
 import FeaturedProjectEditor from '../components/FeaturedProjectEditor';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Plus, Edit, Trash2, LogOut, Settings, BarChart3, Building2, Users, FileText, RefreshCw, Download } from 'lucide-react';
+import { Pin, Eye, EyeOff, Plus, Edit, Trash2, LogOut, Settings, BarChart3, Building2, Users, FileText, RefreshCw, Download } from 'lucide-react';
 
 interface Project {
+  isPinned?: boolean;
   _id: string;
   projectName: string;
   projectDescription: string;
@@ -93,6 +94,8 @@ const Admin = () => {
   // Dashboard state
   const [activeTab, setActiveTab] = useState('dashboard');
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinMessage, setPinMessage] = useState('');
   const [projects, setProjects] = useState<Project[]>([]);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [services, setServices] = useState<Service[]>([]);
@@ -211,7 +214,7 @@ const Admin = () => {
         fetch(`${API_BASE}/admin/dashboard`, {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
-        fetch(`${API_BASE}/projects?page=${currentPage}&limit=6`, {
+        fetch(`${API_BASE}/projects/management?page=${currentPage}&limit=6`, {
           headers: { 'Authorization': `Bearer ${token}` }
         }),
         fetch(`${API_BASE}/admin/gallery`, {
@@ -499,6 +502,27 @@ const Admin = () => {
   };
 
   // Handle project deletion - RECREATED
+  async function changePin(project: Project) {
+    setPinBusy(true);
+    setPinMessage('');
+    try {
+      const response = await fetch(`${API_BASE}/projects/${project._id}/pin`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isPinned: !project.isPinned })
+      });
+      if (!response.ok) throw new Error('Could not update the project pin. Please try again.');
+      const { isPinned } = await response.json();
+      setProjects(previous => previous.map(item => item._id === project._id ? { ...item, isPinned } : item));
+      setPinMessage(`${project.projectName} ${isPinned ? 'pinned' : 'unpinned'}.`);
+      await fetchDashboardData();
+    } catch (error) {
+      setPinMessage(error.message);
+    } finally {
+      setPinBusy(false);
+    }
+  }
+
   const handleDeleteProject = async (projectId: string) => {
     if (window.confirm('Are you sure you want to delete this project?')) {
       setIsDeleting(projectId);
@@ -1517,6 +1541,7 @@ const Admin = () => {
 
             <FeaturedProjectEditor apiBase={API_BASE} token={token} />
 
+            <p role="status" className="empty:hidden text-sm text-gray-700">{pinMessage}</p>
             {/* Projects Table */}
             <div className="bg-white shadow overflow-hidden sm:rounded-lg">
               <div className="overflow-x-auto">
@@ -1555,6 +1580,12 @@ const Admin = () => {
                             <div className="ml-4">
                               <div className="text-sm font-medium text-gray-900">{project.projectName}</div>
                               <div className="text-sm text-gray-500">{project.area}</div>
+                              <button type="button" disabled={pinBusy} onClick={() => changePin(project)}
+                                aria-label={`${project.isPinned ? 'Unpin' : 'Pin'} ${project.projectName}`}
+                                className="inline-flex items-center gap-1 py-1 text-sm text-blue-700 hover:underline disabled:opacity-50">
+                                <Pin size={14} aria-hidden="true" />
+                                {project.isPinned ? 'Unpin' : 'Pin to top'}
+                              </button>
                             </div>
                           </div>
                         </td>

@@ -80,7 +80,7 @@ const uploadProjectImages = multer({
 ]);
 
 // Get all projects with pagination
-router.get('/', async (req, res) => {
+const listProjects = (includePinState) => async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 6;
@@ -103,8 +103,10 @@ router.get('/', async (req, res) => {
       ];
     }
 
-    const projects = await Project.find(filter)
-      .sort({ createdAt: -1 })
+    const query = Project.find(filter);
+    if (includePinState) query.select('+isPinned');
+    const projects = await query
+      .sort({ isPinned: -1, createdAt: -1, _id: -1 })
       .skip(skip)
       .limit(limit);
 
@@ -124,6 +126,24 @@ router.get('/', async (req, res) => {
   } catch (error) {
     console.error('Get projects error:', error);
     res.status(500).json({ message: 'Server error' });
+  }
+};
+
+router.get('/', listProjects(false));
+router.get('/management', auth, listProjects(true));
+
+router.put('/:id/pin', auth, async (req, res, next) => {
+  try {
+    const isPinned = req.body?.isPinned;
+    if (typeof isPinned !== 'boolean' || !/^[a-f0-9]{24}$/i.test(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid project or pin state.' });
+    }
+    const update = isPinned ? { $set: { isPinned: true } } : { $unset: { isPinned: 1 } };
+    const result = await Project.updateOne({ _id: req.params.id, isActive: true }, update);
+    if (!result.matchedCount) return res.status(404).json({ message: 'Project no longer available.' });
+    res.json({ isPinned });
+  } catch (error) {
+    next(error);
   }
 });
 
