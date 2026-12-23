@@ -1,3 +1,4 @@
+import FeaturedProjectEditor from '../components/FeaturedProjectEditor';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Plus, Edit, Trash2, LogOut, Settings, BarChart3, Building2, Users, FileText, RefreshCw, Download } from 'lucide-react';
@@ -1513,6 +1514,8 @@ const Admin = () => {
                 </button>
               </div>
             </div>
+
+            <FeaturedProjectEditor apiBase={API_BASE} token={token} />
 
             {/* Projects Table */}
             <div className="bg-white shadow overflow-hidden sm:rounded-lg">

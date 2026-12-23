@@ -3,6 +3,7 @@ const multer = require('multer');
 const cloudinary = require('cloudinary').v2;
 const convert = require('heic-convert');
 const Project = require('../models/Project');
+const HomepageSelection = require('../models/HomepageSelection');
 const auth = require('../middleware/auth');
 const router = express.Router();
 
@@ -123,6 +124,55 @@ router.get('/', async (req, res) => {
   } catch (error) {
     console.error('Get projects error:', error);
     res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// Store the ordered homepage selection together so each save is atomic.
+const selectionKey = 'featured-projects';
+
+router.get('/featured', async (req, res, next) => {
+  try {
+    const selection = await HomepageSelection.findById(selectionKey).populate({
+      path: 'projects',
+      match: { isActive: true },
+      select: 'projectName location mapLink status client area typeOfProject projectDescription images.url images.caption images.isMain'
+    }).lean();
+    res.json({ projects: selection?.projects || [] });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/featured/options', auth, async (req, res, next) => {
+  try {
+    const [projects, selection] = await Promise.all([
+      Project.find({ isActive: true }).select('projectName location').sort({ projectName: 1 }).lean(),
+      HomepageSelection.findById(selectionKey).lean()
+    ]);
+    const available = new Set(projects.map(project => String(project._id)));
+    const selected = (selection?.projects || []).map(String).filter(id => available.has(id));
+    res.json({ projects, selected });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/featured', auth, async (req, res, next) => {
+  try {
+    const ids = req.body.projects;
+    if (!Array.isArray(ids) ||
+        !ids.every(id => typeof id === 'string' && /^[a-f0-9]{24}$/.test(id)) ||
+        new Set(ids).size !== ids.length) {
+      return res.status(400).json({ message: 'Select each project only once using a valid project ID.' });
+    }
+    const count = await Project.countDocuments({ _id: { $in: ids }, isActive: true });
+    if (count !== ids.length) {
+      return res.status(400).json({ message: 'A project is no longer available. Reopen the selection to refresh it.' });
+    }
+    await HomepageSelection.updateOne({ _id: selectionKey }, { $set: { projects: ids } }, { upsert: true });
+    res.json({ selected: ids });
+  } catch (error) {
+    next(error);
   }
 });
 
