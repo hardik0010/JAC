@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation } from 'react-router-dom'
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom'
 import { useEffect } from 'react'
 import { HelmetProvider } from 'react-helmet-async'
 import ErrorBoundary from './components/ErrorBoundary'
@@ -9,7 +9,6 @@ import Home from './pages/Home'
 import Services from './pages/Services'
 import Projects from './pages/Projects'
 import About from './pages/About'
-import Gallery from './pages/Gallery'
 import Contact from './pages/Contact'
 import Test from './pages/Test'
 import Admin from './pages/Admin'
@@ -61,7 +60,7 @@ function App() {
             <Route path="/services" element={<Services />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/about" element={<About />} />
-            <Route path="/gallery" element={<Gallery />} />
+            <Route path="/gallery" element={<Navigate to="/projects" replace />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/test" element={<Test />} />
             <Route path="/admin" element={<Admin />} />

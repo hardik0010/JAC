@@ -3,7 +3,6 @@ require('dotenv').config();
 
 const mongoose = require('mongoose');
 const Project = require('../models/Project');
-const Admin = require('../models/Admin');
 
 const projects = [
   {
@@ -292,21 +291,6 @@ const seedDatabase = async () => {
     // Insert new projects
     const insertedProjects = await Project.insertMany(projects);
     console.log(`Inserted ${insertedProjects.length} projects`);
-
-    // Create default admin user
-    const existingAdmin = await Admin.findOne({ username: 'admin' });
-    if (!existingAdmin) {
-      const admin = new Admin({
-        username: 'admin',
-        email: 'admin@jayambeconstruction.com',
-        password: 'admin123',
-        role: 'super-admin'
-      });
-      await admin.save();
-      console.log('Created default admin user (username: admin, password: admin123)');
-    } else {
-      console.log('Admin user already exists');
-    }
 
     console.log('Database seeding completed successfully');
     process.exit(0);

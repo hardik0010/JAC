@@ -3,6 +3,7 @@ const multer = require('multer');
 const cloudinary = require('cloudinary').v2;
 const convert = require('heic-convert');
 const Project = require('../models/Project');
+const HomepageSelection = require('../models/HomepageSelection');
 const auth = require('../middleware/auth');
 const router = express.Router();
 
@@ -78,8 +79,52 @@ const uploadProjectImages = multer({
   { name: 'images', maxCount: 10 }
 ]);
 
+const portfolioOrderKey = 'portfolio-order';
+
+async function orderedProjectPipeline(filter) {
+  const order = await HomepageSelection.findById(portfolioOrderKey).lean();
+  const pipeline = [{ $match: filter }];
+  const sort = { isPinned: -1 };
+  if (order?.projects.length) {
+    // New projects have position -1 and appear first within their pin group.
+    pipeline.push({ $addFields: { position: { $indexOfArray: [order.projects, '$_id'] } } });
+    sort.position = 1;
+  }
+  pipeline.push({ $sort: { ...sort, createdAt: -1, _id: -1 } });
+  return pipeline;
+}
+
+router.get('/order', auth, async (req, res, next) => {
+  try {
+    const pipeline = await orderedProjectPipeline({ isActive: true });
+    const projects = await Project.aggregate([...pipeline, { $project: { projectName: 1, location: 1, isPinned: 1 } }]);
+    res.json({ projects });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/order', auth, async (req, res, next) => {
+  try {
+    const ids = req.body?.projects;
+    if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string' && /^[a-f0-9]{24}$/.test(id)) ||
+        new Set(ids).size !== ids.length) {
+      return res.status(400).json({ message: 'Invalid project list.' });
+    }
+    const active = await Project.find({ isActive: true }).select('_id').lean();
+    const submitted = new Set(ids);
+    if (active.length !== ids.length || active.some(project => !submitted.has(String(project._id)))) {
+      return res.status(409).json({ message: 'The project list changed. Cancel and reopen the order editor.' });
+    }
+    await HomepageSelection.updateOne({ _id: portfolioOrderKey }, { $set: { projects: ids } }, { upsert: true });
+    res.json({ saved: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Get all projects with pagination
-router.get('/', async (req, res) => {
+const listProjects = (includePinState) => async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 6;
@@ -102,10 +147,9 @@ router.get('/', async (req, res) => {
       ];
     }
 
-    const projects = await Project.find(filter)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
+    const pipeline = await orderedProjectPipeline(filter);
+    const projection = includePinState ? { position: 0 } : { position: 0, isPinned: 0 };
+    const projects = await Project.aggregate([...pipeline, { $skip: skip }, { $limit: limit }, { $project: projection }]);
 
     const total = await Project.countDocuments(filter);
     const totalPages = Math.ceil(total / limit);
@@ -123,6 +167,73 @@ router.get('/', async (req, res) => {
   } catch (error) {
     console.error('Get projects error:', error);
     res.status(500).json({ message: 'Server error' });
+  }
+};
+
+router.get('/', listProjects(false));
+router.get('/management', auth, listProjects(true));
+
+router.put('/:id/pin', auth, async (req, res, next) => {
+  try {
+    const isPinned = req.body?.isPinned;
+    if (typeof isPinned !== 'boolean' || !/^[a-f0-9]{24}$/i.test(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid project or pin state.' });
+    }
+    const update = isPinned ? { $set: { isPinned: true } } : { $unset: { isPinned: 1 } };
+    const result = await Project.updateOne({ _id: req.params.id, isActive: true }, update);
+    if (!result.matchedCount) return res.status(404).json({ message: 'Project no longer available.' });
+    res.json({ isPinned });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Store the ordered homepage selection together so each save is atomic.
+const selectionKey = 'featured-projects';
+
+router.get('/featured', async (req, res, next) => {
+  try {
+    const selection = await HomepageSelection.findById(selectionKey).populate({
+      path: 'projects',
+      match: { isActive: true },
+      select: 'projectName location mapLink status client area typeOfProject projectDescription images.url images.caption images.isMain'
+    }).lean();
+    res.json({ projects: selection?.projects || [] });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/featured/options', auth, async (req, res, next) => {
+  try {
+    const [projects, selection] = await Promise.all([
+      Project.find({ isActive: true }).select('projectName location').sort({ projectName: 1 }).lean(),
+      HomepageSelection.findById(selectionKey).lean()
+    ]);
+    const available = new Set(projects.map(project => String(project._id)));
+    const selected = (selection?.projects || []).map(String).filter(id => available.has(id));
+    res.json({ projects, selected });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put('/featured', auth, async (req, res, next) => {
+  try {
+    const ids = req.body.projects;
+    if (!Array.isArray(ids) ||
+        !ids.every(id => typeof id === 'string' && /^[a-f0-9]{24}$/.test(id)) ||
+        new Set(ids).size !== ids.length) {
+      return res.status(400).json({ message: 'Select each project only once using a valid project ID.' });
+    }
+    const count = await Project.countDocuments({ _id: { $in: ids }, isActive: true });
+    if (count !== ids.length) {
+      return res.status(400).json({ message: 'A project is no longer available. Reopen the selection to refresh it.' });
+    }
+    await HomepageSelection.updateOne({ _id: selectionKey }, { $set: { projects: ids } }, { upsert: true });
+    res.json({ selected: ids });
+  } catch (error) {
+    next(error);
   }
 });
 

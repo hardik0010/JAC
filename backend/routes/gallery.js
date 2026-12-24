@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const auth = require('../middleware/auth');
 const Gallery = require('../models/Gallery');
 const { body, validationResult } = require('express-validator');
 
@@ -38,7 +39,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST create new gallery item (admin only)
-router.post('/', [
+router.post('/', auth, [
   body('title').notEmpty().withMessage('Title is required'),
   body('category').isIn(['residential', 'commercial', 'renovation']).withMessage('Invalid category'),
   body('type').isIn(['image', 'video']).withMessage('Invalid type'),
@@ -60,7 +61,7 @@ router.post('/', [
 });
 
 // PUT update gallery item (admin only)
-router.put('/:id', [
+router.put('/:id', auth, [
   body('title').notEmpty().withMessage('Title is required'),
   body('category').isIn(['residential', 'commercial', 'renovation']).withMessage('Invalid category'),
   body('type').isIn(['image', 'video']).withMessage('Invalid type'),
@@ -90,7 +91,7 @@ router.put('/:id', [
 });
 
 // DELETE gallery item (admin only)
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', auth, async (req, res) => {
   try {
     const galleryItem = await Gallery.findByIdAndDelete(req.params.id);
     if (!galleryItem) {

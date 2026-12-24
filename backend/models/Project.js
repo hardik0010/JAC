@@ -59,6 +59,8 @@ const projectSchema = new mongoose.Schema({
       default: false
     }
   }],
+  // Absence means unpinned, including projects created before pinning.
+  isPinned: { type: Boolean, select: false },
   isActive: {
     type: Boolean,
     default: true
@@ -68,6 +70,7 @@ const projectSchema = new mongoose.Schema({
 });
 
 // Index for better query performance
+projectSchema.index({ isActive: 1, isPinned: -1, createdAt: -1, _id: -1 });
 projectSchema.index({ typeOfProject: 1, status: 1, isActive: 1 });
 projectSchema.index({ projectName: 'text', projectDescription: 'text', client: 'text', location: 'text' });
 

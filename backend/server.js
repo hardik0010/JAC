@@ -28,11 +28,6 @@ if (missingVars.length > 0) {
   process.exit(1);
 }
 
-console.log('Environment variables loaded. Current values:');
-console.log('MONGODB_URI:', process.env.MONGODB_URI ? 'Present (length: ' + process.env.MONGODB_URI.length + ')' : 'Not found');
-console.log('CLOUDINARY_CLOUD_NAME:', process.env.CLOUDINARY_CLOUD_NAME || 'Not found');
-console.log('JWT_SECRET:', process.env.JWT_SECRET ? 'Present' : 'Not found');
-
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -65,21 +60,14 @@ const adminRoutes = require('./routes/admin');
 
 const app = express();
 
+// Render forwards public traffic through its reverse proxy.
+if (process.env.RENDER === 'true') app.set('trust proxy', 1);
+
 // Connect to MongoDB
 connectDB();
 
 // Security middleware
 app.use(helmet());
-
-// Rate limiting - more lenient for development
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: process.env.NODE_ENV === 'production' ? 100 : 10000,
-  message: 'Too many requests from this IP, please try again later.',
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-app.use(limiter);
 
 // Enable compression
 app.use(compression());
@@ -100,8 +88,15 @@ app.use(cors({
   optionsSuccessStatus: 200
 }));
 
-// Handle preflight requests
-app.options('*', cors());
+// Rate limiting - more lenient for development
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: process.env.NODE_ENV === 'production' ? 100 : 10000,
+  message: 'Too many requests from this IP, please try again later.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use(limiter);
 
 // Body parser
 app.use(express.json({ limit: '10mb' }));
@@ -147,11 +142,8 @@ app.use((err, req, res, next) => {
   logger.error('Error:', {
     error: err.message,
     stack: err.stack,
-    url: req.url,
     method: req.method,
-    body: req.body,
-    params: req.params,
-    query: req.query
+    path: req.path
   });
 
   // Don't expose error details in production

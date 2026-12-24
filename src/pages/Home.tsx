@@ -1,3 +1,4 @@
+import FeaturedProjects from '../components/FeaturedProjects'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { ArrowRight, Building2, Home as HomeIcon, Wrench, Users, Award, Phone, Check, FileText } from 'lucide-react'
@@ -92,6 +93,8 @@ const Home = () => {
           </motion.div>
         </div>
       </section>
+
+      <FeaturedProjects />
 
       {/* Stats Section */}
       <section className="py-20 relative bg-primary-dark text-primary-white">

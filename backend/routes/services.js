@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const auth = require('../middleware/auth');
 const Service = require('../models/Service');
 const { body, validationResult } = require('express-validator');
 
@@ -27,7 +28,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST create new service (admin only)
-router.post('/', [
+router.post('/', auth, [
   body('title').notEmpty().withMessage('Title is required'),
   body('description').notEmpty().withMessage('Description is required'),
   body('features').isArray().withMessage('Features must be an array'),
@@ -49,7 +50,7 @@ router.post('/', [
 });
 
 // PUT update service (admin only)
-router.put('/:id', [
+router.put('/:id', auth, [
   body('title').notEmpty().withMessage('Title is required'),
   body('description').notEmpty().withMessage('Description is required'),
   body('features').isArray().withMessage('Features must be an array'),
@@ -79,7 +80,7 @@ router.put('/:id', [
 });
 
 // DELETE service (admin only)
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', auth, async (req, res) => {
   try {
     const service = await Service.findByIdAndDelete(req.params.id);
     if (!service) {
